@@ -1,116 +1,187 @@
-# Very Angry Birds
+# Very Angry Birds / 非常愤怒的小鸟
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Bun](https://img.shields.io/badge/Bun-1.4-000000?logo=bun&logoColor=white)](https://bun.sh/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![planck.js](https://img.shields.io/badge/planck.js-1.5-4B8BBE)](https://piqnt.com/planck.js/)
-[![Canvas 2D](https://img.shields.io/badge/Canvas-2D-E34F26)](https://developer.mozilla.org/docs/Web/API/Canvas_API)
+[![Canvas 2D](https://img.shields.io/badge/Canvas-2D-E34F26?logo=canvas&logoColor=white)](https://developer.mozilla.org/docs/Web/API/Canvas_API)
 [![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
-[![Deploy](https://github.com/GoddoNebianU/very-angry-birds/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/GoddoNebianU/very-angry-birds/actions/workflows/deploy-pages.yml)
 
-[English](README.md)
+[English](README.md) · [设计与可玩性规格](DESIGN-PLAYABILITY.md) · [实测可玩性报告](PLAYABILITY-REPORT.md)
 
-一个用 Canvas 2D、planck.js（Box2D 2.x 的 JavaScript 移植）和 Bun 写的弹弓物理游戏。拖住弹弓上的小鸟，松手把它甩出去，看木梁、冰柱和石柱在真实刚体碰撞下折断、倒塌，把藏在里面的绿猪压扁。三关、三种小鸟技能、程序化绘制的手绘场景，没有任何外部图片或音频文件。
+用 Canvas 2D、planck.js（Box2D 2.x 的 JavaScript 移植）和 Bun 制作的愤怒的小鸟式
+弹弓游戏。拖拽、瞄准、松手，然后在正确时机触发正确技能，看木头、冰块和石柱在真实
+刚体碰撞下崩塌。
 
-在线游玩：<https://goddonebianu.github.io/very-angry-birds/>
+**8 种鸟、16 个手工设计的关卡、4 个章节。** 每种能力都真实改变物理：冲刺、爆炸、
+分裂、投蛋、回旋、膨胀、气泡；红鸟是可靠的基础弹。所有画面由 Canvas 绘制，所有音效
+由 Web Audio 实时合成。
 
-![关卡选择](screenshots/menu-zh.png)
+在线试玩：<https://goddonebianu.github.io/very-angry-birds/>
 
-![瞄准与弹弓](screenshots/aiming-zh.png)
+![主菜单](screenshots/menu-playability.png)
 
-![结构倒塌](screenshots/impact-zh.png)
+![关卡选择](screenshots/level-select.png)
 
-## 功能
+![黑色火药关的命中瞬间](screenshots/l4-action.png)
 
-- **默认英文，可切中文** — 主菜单和结算界面都有 EN / 中文 切换。切换会立即更新所有可见文案，把选择保存到 `localStorage`，并同步 `document.documentElement.lang`（`en` / `zh-CN`）。
-- **真实弹弓手感** — 拉伸量严格换算成初速度（`MAX_PULL` 2.05、`SLING_POWER` 10.5），预览轨迹与飞行使用同一重力常数。
-- **刚体结构破坏** — 固定 60 Hz 步进；每帧读取 `post-solve` 接触冲量，按木材、冰、石三种材质的阈值与强度累积伤害。
-- **持续参与碰撞的碎片** — 结构断裂后生成带角速度的碎片刚体，碎片能继续砸猪；同时最多 80 块，9 秒后回收。
-- **三种小鸟** — 红鸟无技能；黄鸟空中冲刺；黑鸟爆炸（半径 4.3，按距离衰减）。每只鸟只能触发一次。
-- **压死也算数** — 倒下的横梁、滚落的石块都会杀死绿猪，不要求直接命中。
-- **成绩与星级** — 每只猪 5000 分，通关时每只剩余小鸟奖励 10000 分；每关独立的三档星级阈值。
-- **进度持久化** — 最高分、星级、解锁状态、静音开关和语言都存在 `localStorage`。
-- **程序化美术与音效** — 场景、小鸟、绿猪、UI 全部用 Canvas 与 CSS 绘制；音效由 Web Audio 实时合成。
-- **完整操作路径** — 鼠标 / 触屏拖拽、键盘瞄准、重玩、静音、关卡菜单与结算面板，均带 ARIA 标签。
+## 特色
 
-## 关卡
+- **八种真实物理能力**——黄鸟改写速度方向冲刺；黑鸟造成半径 4.3 的冲量与材料伤害；
+  蓝鸟分裂出两个额外刚体；白鸟投出带引信的蛋并向上反弹；绿鸟带升力反向飞行；橙鸟
+  重建更大的 fixture 并推开周围结构；粉鸟零重力漂浮 1.4 秒后坠落。
+- **四章十六关**——教学（1–4）、组合（5–8）、反转（9–12）、资源压力下的精通
+  （13–16）。每关都有明确的猪位、鸟编队、星级线、提示和失败建议。
+- **设计解法由机器验证**——无渲染物理测试用与网页完全相同的 `GameWorld` 发射设计
+  弹道，断言所有猪死亡。
+- **连击计分**——每只猪 5000；1.4 秒内连续击杀每只额外 +1500（有上限）；每块碎块
+  500；每只未使用小鸟 10000。
+- **真实手感**——拉距直接映射发射速度（`MAX_PULL` 2.05，`SLING_POWER` 10.5），
+  轨迹预览与飞行使用同一重力。
+- **刚体破坏**——固定 60 Hz；不同材料有独立伤害阈值；碎块仍能砸死猪；同时最多
+  80 块、9 秒回收。
+- **反馈与动效开关**——材料专属音效、破坏粒子、分数弹出、连击环、屏幕震动、
+  胜负音效；菜单可关闭震动/云层漂移/脉冲，也尊重 `prefers-reduced-motion`。
+- **元系统**——分章关卡选择、星级、最高分、顺序解锁、固定编队与鸟种图鉴、
+  “一发通关”徽章，进度保存在 `localStorage`。
+- **默认英文，可切中文**——关卡名、鸟种说明、HUD 和对话框即时切换并持久化。
+- **完整输入与无障碍**——鼠标/触摸拖拽、键盘瞄准、点击或空格触发技能、重开、
+  静音、关卡选择、结算页，均带 ARIA 标签。
 
-| 关卡 | 名称 | 结构 | 绿猪 | 小鸟 | 三星阈值 |
-| ---- | ---- | ---- | ---: | ---- | -------: |
-| 1 | 木头哨站 | 木柱 + 横梁，右侧冰块 | 2 | 红 × 3 | 30 000 |
-| 2 | 冰塔 | 冰柱撑木梁，双层塔 | 3 | 红、黄、红、黄 | 36 000 |
-| 3 | 石堡 | 石柱承重，上层冰块与木顶 | 4 | 红、黄、黑、红 | 38 000 |
+## 鸟种
 
-关卡按顺序解锁；通关后下一关开放。
+| 鸟 | 技能 | 最佳时机 |
+| --- | --- | --- |
+| 红鸟 | 无技能，质量大 | 暴露的柱子、收尾 |
+| 黄鸟 | 沿飞行方向冲刺 | 弹道最高点后、撞墙前 |
+| 黑鸟 | 半径 4.3 爆炸，克石头 | 钻进框架后、接触前引爆 |
+| 蓝鸟 | 一分为三 | 宽阔冰屋顶上方提前分裂 |
+| 白鸟 | 投下引信蛋，自身反弹 | 掩体猪的正上方 |
+| 绿鸟 | 带升力回旋 | 飞过目标后从背后命中 |
+| 橙鸟 | 膨胀并推开结构 | 窄门或横梁下方 |
+| 粉鸟 | 零重力气泡升空 1.4 秒 | 高塔的墙后/屋顶上方 |
+
+## 章节与关卡
+
+| 章 | 关卡 | 猪 | 鸟 | 三星线 |
+| -: | ---- | -: | -- | -----: |
+| 1 | 01 木头哨站 | 2 | 红 ×3 | 29 000 |
+| 1 | 02 双梁哨塔 | 3 | 黄、红 ×3 | 37 000 |
+| 1 | 03 玻璃温室 | 4 | 蓝、红 ×2 | 48 000 |
+| 1 | 04 黑色火药 | 4 | 黑、红 ×3 | 60 000 |
+| 2 | 05 冰山隘口 | 4 | 白、蓝、红 | 45 000 |
+| 2 | 06 翻越高墙 | 3 | 绿、黄、红 ×2 | 47 000 |
+| 2 | 07 狭缝挤压 | 3 | 橙、蓝、红 ×2 | 38 000 |
+| 2 | 08 天钩高塔 | 3 | 粉、白、黑、红 | 45 000 |
+| 3 | 09 石桥之下 | 4 | 黑、黄、蓝、红 | 60 000 |
+| 3 | 10 后门 | 4 | 绿、橙、红 ×2 | 42 000 |
+| 3 | 11 分岔抉择 | 4 | 蓝、白、绿、红 | 46 000 |
+| 3 | 12 断层线 | 5 | 橙、黑、粉、红 | 54 000 |
+| 4 | 13 高空鸟巢 | 3 | 粉、黄、白 | 28 000 |
+| 4 | 14 双堡 | 5 | 蓝、黑、绿、红 | 52 000 |
+| 4 | 15 铁门 | 3 | 黑、橙、黄 | 29 000 |
+| 4 | 16 鸟巢要塞 | 5 | 黄、蓝、白、绿、黑 | 65 000 |
+
+每关的乐趣假设、预期解法、第二条路径、失败原因和星级依据见
+[DESIGN-PLAYABILITY.md](DESIGN-PLAYABILITY.md)。
 
 ## 操作
 
-| 输入 | 功能 |
+| 输入 | 动作 |
 | ---- | ---- |
-| 拖拽弹弓上的小鸟 | 瞄准并拉伸，松手发射 |
-| 拖拽空白处 | 平移镜头 |
+| 拖拽弹弓上的小鸟 | 瞄准拉弓，松手发射 |
+| 拖动空白区域 | 平移镜头 |
 | `↑` `↓` | 调整发射角度 |
 | `←` `→` | 调整力度 |
 | `Space` | 瞄准时发射；飞行中触发技能 |
-| 点击画面 | 飞行中触发技能 |
-| `R` | 重玩本关 |
-| `M` | 开关声音 |
-| `Esc` | 打开 / 关闭关卡菜单 |
+| 点击 / 触摸画面 | 飞行中触发技能 |
+| `R` | 重开本关（结算页也可用） |
+| `M` | 静音开关 |
+| `Esc` | 打开/关闭关卡选择 |
 
-触屏与鼠标共用同一套指针事件；触屏的抓取半径比鼠标更大（2.1 vs 1.25 世界单位）。
+鼠标与触摸共用指针处理器；触摸抓取半径更大（2.1 对 1.25 世界单位）。
 
 ## 技术栈
 
-| 层次 | 选择 |
-| ---- | ---- |
-| 运行时与开发服务器 | [Bun](https://bun.sh) 1.4（`Bun.serve`、HTML 入口打包） |
+| 层 | 选择 |
+| -- | ---- |
+| 运行时与开发服务器 | Bun 1.4（`Bun.serve`，HTML 入口打包） |
 | 语言 | TypeScript 7（`strict`） |
-| 物理 | [planck.js](https://piqnt.com/planck.js/) 1.5.1（Box2D 2.x 移植） |
-| 渲染 | Canvas 2D，全部图形程序化绘制 |
+| 物理 | planck.js 1.5.1（Box2D 2.x 移植） |
+| 渲染 | Canvas 2D，全部程序化绘制 |
 | 音频 | Web Audio API，运行时合成 |
-| 样式 | 原生 CSS（无框架） |
+| 样式 | 原生 CSS，无框架 |
 | 持久化 | `localStorage` |
-| Pages 构建 | Vite 8.4.2，`base: "./"` |
-| 部署 | GitHub Actions → GitHub Pages（`configure-pages`、`upload-pages-artifact`、`deploy-pages`） |
+| Pages 构建 | Vite 8.4.2（`base: "./"`） |
+| 部署 | GitHub Actions → GitHub Pages |
 
 ## 快速开始
 
-环境要求：**Bun 1.4+**。
+需要 **Bun 1.4+**。
 
 ```bash
 bun install
 bun run dev
 ```
 
-打开 <http://localhost:5187>。默认端口由 `PORT` 覆盖：
+打开 <http://localhost:5187>。可用 `PORT` 覆盖端口：
 
 ```bash
 PORT=5199 bun run dev
 ```
 
-构建静态产物：
+构建静态站点：
 
 ```bash
-bun run build        # Bun 构建；输出到 dist/，可直接由任意静态服务器托管
-bun run build:pages  # Vite 构建，资源使用相对路径，供 GitHub Pages 使用
-bun run start        # 启动 Bun 开发服务器（与 dev 相同）
+bun run build        # Bun 构建，输出 dist/
+bun run build:pages  # Vite 构建，GitHub Pages 使用
+bun run start        # 开发服务器（同 dev）
 ```
-
-`.github/workflows/deploy-pages.yml` 在每次推送到 `main` 时运行 `bun run build:pages` 并部署 `dist/`，也可以通过 `workflow_dispatch` 手动触发。
 
 ## 验证
 
-在 2026-12-13 的当前提交上实测：
+2026-12-13 实测：
 
 | 命令 | 结果 |
 | ---- | ---- |
-| `bun run typecheck` | 通过，无诊断（tsc 7.0.2） |
-| `bun run build` | 通过，11 个模块；入口 JS 0.27 MB，CSS 10.29 KB |
-| `bun run build:pages` | 通过；Vite 8.4.2，13 个模块，JS 267.76 kB，CSS 10.17 kB |
-| 浏览器冒烟测试 | 1280×800 无头 Chromium：默认英文；切换中文后菜单、HUD、结算界面立即更新，刷新后保持；第一关一发得分 6000 并击塌结构 |
+| `bun run typecheck` | 通过，无诊断（src/tests/scripts） |
+| `bun run build` | 通过 |
+| `bun test` | 19 通过、0 失败（16 关设计解法 + 8 鸟能力测试） |
+| `bun run simulate` | 16/16 关通关，设计路线全部 ★★★ |
+| 浏览器实测 | 无头 Chromium 1280×800：真实拖拽+点击技能玩通第 1、3、4 关，无 console/page 错误 |
+| 移动端 | 390×844 菜单完整、可滚动、触摸控件尺寸正确，中文切换正常 |
+| 键盘 | 方向键瞄准、空格发射，移动端视口实测 |
 
-截图由同一版本的无头 Chromium 在 1280×800 下截取，未做合成或修饰。
+逐关自动化结果（设计路线，分数含未用鸟奖励）：
 
-## 许可
+| 关卡 | 发数 | 分数 | 星级 |
+| ---- | ---: | ---: | :--: |
+| 木头哨站 | 1 | 30 500 | ★★★ |
+| 双梁哨塔 | 2 | 39 500 | ★★★ |
+| 玻璃温室 | 1 | 50 000 | ★★★ |
+| 黑色火药 | 1 | 63 000 | ★★★ |
+| 冰山隘口 | 1 | 46 500 | ★★★ |
+| 翻越高墙 | 1 | 49 500 | ★★★ |
+| 狭缝挤压 | 2 | 39 500 | ★★★ |
+| 天钩高塔 | 1 | 47 500 | ★★★ |
+| 石桥之下 | 1 | 62 500 | ★★★ |
+| 后门 | 2 | 43 500 | ★★★ |
+| 分岔抉择 | 2 | 48 500 | ★★★ |
+| 断层线 | 2 | 57 500 | ★★★ |
+| 高空鸟巢 | 2 | 29 500 | ★★★ |
+| 双堡 | 2 | 54 500 | ★★★ |
+| 铁门 | 2 | 30 000 | ★★★ |
+| 鸟巢要塞 | 2 | 68 500 | ★★★ |
+
+截图由同一构建在无头 Chromium 中采集，未合成、未修图，位于 `screenshots/`。
+
+## 已知限制
+
+- 浏览器脚本实测覆盖 3 条稳健的一发路线；第 2 关与第 5–16 关的多发路线由无渲染
+  物理测试覆盖，两者使用完全相同的世界与技能代码。
+- 地形背景按关卡 id 缓存，关卡 id 唯一（测试保证）。
+- 慢动作有意未实现；动效开关只控制震动、云层漂移和脉冲，以保证弹道可读。
+
+## 许可证
 
 [MIT](LICENSE) © 2026 GoddoNebianU

@@ -1,5 +1,16 @@
 export type Material = "wood" | "ice" | "stone";
-export type BirdType = "red" | "yellow" | "black";
+
+export type BirdType =
+  | "red"
+  | "yellow"
+  | "black"
+  | "blue"
+  | "white"
+  | "green"
+  | "orange"
+  | "pink";
+
+export type Localized = { en: string; zh: string };
 
 export interface BlockDef {
   x: number;
@@ -17,21 +28,33 @@ export interface PigDef {
 }
 
 export interface PropDef {
-  type: "tree" | "bush" | "rock";
+  type: "tree" | "bush" | "rock" | "ruin";
   x: number;
   scale?: number;
 }
 
 export interface LevelDef {
   id: number;
+  chapter: number;
   worldWidth: number;
   cameraStart: number;
+  /** Aiming view height; wide forts zoom out so the target is readable. */
+  viewHeight?: number;
   slingX: number;
+  name: Localized;
+  hint: Localized;
+  tip: Localized;
   birds: BirdType[];
   stars: [number, number, number];
   blocks: BlockDef[];
   pigs: PigDef[];
   props: PropDef[];
+}
+
+export interface ChapterDef {
+  id: number;
+  name: Localized;
+  blurb: Localized;
 }
 
 export const MATERIALS = {
@@ -63,6 +86,22 @@ export const MATERIALS = {
 
 export const BIRD_STATS = {
   red: { r: 0.42, density: 2.6 },
-  yellow: { r: 0.4, density: 2.25 },
-  black: { r: 0.46, density: 3.1 },
+  yellow: { r: 0.34, density: 2.05 },
+  black: { r: 0.46, density: 3.2 },
+  blue: { r: 0.3, density: 1.8 },
+  white: { r: 0.44, density: 2.4 },
+  green: { r: 0.36, density: 1.9 },
+  orange: { r: 0.36, density: 2.2 },
+  pink: { r: 0.34, density: 1.7 },
 } as const;
+
+export const BIRD_ORDER: BirdType[] = [
+  "red",
+  "yellow",
+  "black",
+  "blue",
+  "white",
+  "green",
+  "orange",
+  "pink",
+];

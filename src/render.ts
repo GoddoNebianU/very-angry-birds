@@ -71,6 +71,11 @@ const BIRD_COLORS: Record<BirdType, { body: string; dark: string; light: string;
     red: { body: "#d93a2b", dark: "#9e251a", light: "#ef6a52", belly: BIRD_BELLY },
     yellow: { body: "#f2c230", dark: "#bb8c12", light: "#ffdf6b", belly: "#f6e3a1" },
     black: { body: "#3c3a3a", dark: "#1e1d1d", light: "#615e5e", belly: "#8c8888" },
+    blue: { body: "#3a8fd9", dark: "#1f5f9e", light: "#7bd0ff", belly: "#e8f4ff" },
+    white: { body: "#f2efe4", dark: "#a9a292", light: "#ffffff", belly: "#fff8e0" },
+    green: { body: "#4fa832", dark: "#2f6b1d", light: "#9be06f", belly: "#e8f7c9" },
+    orange: { body: "#f08a24", dark: "#b65a0e", light: "#ffc069", belly: "#ffe6b0" },
+    pink: { body: "#e86ba6", dark: "#a63a70", light: "#ff9fc8", belly: "#ffe0ee" },
   };
 
 function hash(n: number) {
@@ -93,6 +98,7 @@ export class Renderer {
   time = 0;
 
   private reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private motionEnabled = true;
   private skyCache: HTMLCanvasElement | null = null;
   private cloudSprites = new Map<string, HTMLCanvasElement>();
   private terrain: HTMLCanvasElement | null = null;
@@ -141,8 +147,20 @@ export class Renderer {
     };
   }
 
+  setMotionEnabled(enabled: boolean) {
+    this.motionEnabled = enabled;
+    if (!enabled) {
+      this.shakeMag = 0;
+      this.flashAlpha = 0;
+    }
+  }
+
+  private get motionOff() {
+    return this.reduceMotion || !this.motionEnabled;
+  }
+
   shake(amount: number) {
-    if (this.reduceMotion) return;
+    if (this.motionOff) return;
     this.shakeMag = Math.min(16, this.shakeMag + amount);
   }
 
@@ -151,9 +169,17 @@ export class Renderer {
   }
 
   addScore(x: number, y: number, amount: number) {
+    if (amount < 1000) return;
+    let px = x;
+    let py = y + 0.5;
+    for (let guard = 0; guard < 6; guard++) {
+      if (!this.texts.some((t) => Math.hypot(t.x - px, t.y - py) < 0.75)) break;
+      py += 0.5;
+      px += guard % 2 === 0 ? 0.28 : -0.28;
+    }
     this.texts.push({
-      x,
-      y: y + 0.5,
+      x: px,
+      y: py,
       text: `+${amount}`,
       life: 1.1,
       maxLife: 1.1,
@@ -161,6 +187,127 @@ export class Renderer {
       size: amount >= 5000 ? 26 : 20,
     });
     if (this.texts.length > 14) this.texts.shift();
+  }
+
+  addCombo(x: number, y: number, count: number) {
+    let px = x;
+    let py = y + 0.9;
+    for (let guard = 0; guard < 6; guard++) {
+      if (!this.texts.some((t) => Math.hypot(t.x - px, t.y - py) < 0.9)) break;
+      py += 0.6;
+      px += guard % 2 === 0 ? 0.35 : -0.35;
+    }
+    this.texts.push({
+      x: px,
+      y: py,
+      text: `COMBO ×${count}`,
+      life: 1.25,
+      maxLife: 1.25,
+      color: count >= 3 ? "#ff9b40" : "#ffd166",
+      size: count >= 3 ? 30 : 24,
+    });
+    if (this.texts.length > 14) this.texts.shift();
+    this.particles.push({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      life: 0.45,
+      maxLife: 0.45,
+      size: 0.35,
+      color: "rgba(255, 222, 128, 0.8)",
+      kind: "ring",
+      rot: 0,
+      vr: 0,
+      gravity: 0,
+      drag: 1,
+    });
+  }
+
+  abilityBurst(x: number, y: number, color: string, count = 16) {
+    this.particles.push({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      life: 0.45,
+      maxLife: 0.45,
+      size: 0.4,
+      color,
+      kind: "ring",
+      rot: 0,
+      vr: 0,
+      gravity: 0,
+      drag: 1,
+    });
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.2;
+      const speed = 2.4 + Math.random() * 4.4;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed,
+        life: 0.3 + Math.random() * 0.35,
+        maxLife: 0.65,
+        size: 0.06 + Math.random() * 0.08,
+        color,
+        kind: "spark",
+        rot: 0,
+        vr: 0,
+        gravity: -1.5,
+        drag: 0.9,
+      });
+    }
+  }
+
+  eggBurst(x: number, y: number) {
+    this.abilityBurst(x, y, "#fff6d8", 10);
+    this.particles.push({
+      x,
+      y: y - 0.3,
+      vx: 0,
+      vy: -2.4,
+      life: 0.9,
+      maxLife: 0.9,
+      size: 0.16,
+      color: "#fffdf2",
+      kind: "chunk",
+      rot: 0,
+      vr: 6,
+      gravity: -9.8,
+      drag: 1,
+    });
+  }
+
+  inflateBurst(x: number, y: number) {
+    this.abilityBurst(x, y, "#ffb347", 22);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      this.particles.push({
+        x: x + Math.cos(a) * 0.5,
+        y: y + Math.sin(a) * 0.5,
+        vx: Math.cos(a) * 1.7,
+        vy: Math.sin(a) * 1.7 + 0.5,
+        life: 0.5 + Math.random() * 0.3,
+        maxLife: 0.8,
+        size: 0.1 + Math.random() * 0.08,
+        color: "rgba(214,196,164,0.55)",
+        kind: "smoke",
+        rot: 0,
+        vr: 0,
+        gravity: 0.5,
+        drag: 0.97,
+      });
+    }
+  }
+
+  bubbleBurst(x: number, y: number) {
+    this.abilityBurst(x, y, "#bdf2ff", 14);
+  }
+
+  bubblePop(x: number, y: number) {
+    this.abilityBurst(x, y, "#d8f8ff", 18);
   }
 
   impactBurst(x: number, y: number, j: number, surface: Material | "ground" | "pig" | "bird") {
@@ -454,7 +601,7 @@ export class Renderer {
 
     for (let i = 0; i < 6; i++) {
       const baseX = hash(i + 3) * 1600;
-      const drift = (this.reduceMotion ? 0 : this.time) * (2 + hash(i + 7) * 3);
+      const drift = (this.motionOff ? 0 : this.time) * (2 + hash(i + 7) * 3);
       const span = this.W + 420;
       const x = ((baseX + drift - this.camX * this.ppm * 0.05) % span + span) % span - 210;
       const y = this.H * (0.08 + hash(i + 11) * 0.26);
@@ -723,6 +870,31 @@ export class Renderer {
         this.ctx.beginPath();
         this.ctx.ellipse(x - 0.1 * s * this.ppm, y - 0.62 * s * this.ppm, 0.22 * s * this.ppm, 0.12 * s * this.ppm, -0.3, 0, Math.PI * 2);
         this.ctx.fill();
+      } else if (p.type === "ruin") {
+        const h = 2.2 * s * this.ppm;
+        const w = 0.7 * s * this.ppm;
+        this.ctx.fillStyle = "#7d8388";
+        this.ctx.strokeStyle = "#4e5459";
+        this.ctx.lineWidth = Math.max(1, this.ppm * 0.025);
+        this.ctx.beginPath();
+        this.ctx.moveTo(x - w, y);
+        this.ctx.lineTo(x - w, y - h * 0.62);
+        this.ctx.lineTo(x - w * 0.55, y - h * 0.72);
+        this.ctx.lineTo(x - w * 0.35, y - h);
+        this.ctx.lineTo(x + w * 0.2, y - h * 0.9);
+        this.ctx.lineTo(x + w * 0.32, y - h * 0.5);
+        this.ctx.lineTo(x + w, y - h * 0.56);
+        this.ctx.lineTo(x + w, y);
+        this.ctx.closePath();
+        this.ctx.fill();
+        this.ctx.stroke();
+        this.ctx.fillStyle = "rgba(255,255,255,0.18)";
+        this.ctx.fillRect(x - w * 0.7, y - h * 0.5, w * 0.4, h * 0.16);
+        this.ctx.fillRect(x + w * 0.1, y - h * 0.78, w * 0.35, h * 0.12);
+        this.ctx.fillStyle = "#4f9d35";
+        this.ctx.beginPath();
+        this.ctx.ellipse(x - w * 0.2, y - h * 0.92, w * 0.5, h * 0.1, 0, 0, Math.PI * 2);
+        this.ctx.fill();
       } else {
         this.ctx.fillStyle = "#8b9095";
         this.ctx.beginPath();
@@ -888,6 +1060,11 @@ export class Renderer {
       const pos = p.body.getPosition();
       this.drawPig(pos.x, pos.y, p.r, p.body.getAngle(), p.hp / p.maxHp, p.seed);
     }
+    for (const egg of world.eggs) {
+      if (egg.dead) continue;
+      const p = egg.body.getPosition();
+      this.drawEgg(p.x, p.y, egg.r, egg.body.getAngle());
+    }
     for (const b of world.birds) {
       if (b.trail.length > 1) {
         const ctx = this.ctx;
@@ -904,7 +1081,65 @@ export class Renderer {
       const v = b.body.getLinearVelocity();
       const ready = !b.abilityUsed && b.type !== "red" && v.length() > 1;
       this.drawBird(b.type, p.x, p.y, b.r * this.ppm, b.body.getAngle(), true, ready);
+      if (b.bubbleUntil > world.time) this.drawBubble(p.x, p.y, b.r);
     }
+  }
+
+  private drawEgg(x: number, y: number, r: number, angle: number) {
+    const ctx = this.ctx;
+    const R = r * this.ppm;
+    ctx.save();
+    ctx.translate(this.X(x), this.Y(y));
+    ctx.rotate(-angle);
+    const grad = ctx.createRadialGradient(-R * 0.3, -R * 0.4, R * 0.1, 0, 0, R);
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.7, "#fff6d8");
+    grad.addColorStop(1, "#e2d4ae");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "#b8a77e";
+    ctx.lineWidth = Math.max(1, R * 0.12);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, R, R * 1.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(190, 170, 128, 0.55)";
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc((hash(i) - 0.5) * R, (hash(i + 4) - 0.5) * R, R * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawBubble(x: number, y: number, r: number) {
+    const ctx = this.ctx;
+    const R = (r + 0.28) * this.ppm;
+    const wobble = this.motionOff ? 1 : 1 + Math.sin(this.time * 9) * 0.03;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    const grad = ctx.createRadialGradient(
+      this.X(x) - R * 0.3,
+      this.Y(y) - R * 0.3,
+      R * 0.1,
+      this.X(x),
+      this.Y(y),
+      R,
+    );
+    grad.addColorStop(0, "rgba(255,255,255,0.55)");
+    grad.addColorStop(0.55, "rgba(190, 242, 255, 0.18)");
+    grad.addColorStop(1, "rgba(120, 210, 240, 0.4)");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "rgba(235, 252, 255, 0.9)";
+    ctx.lineWidth = Math.max(1.4, this.ppm * 0.03);
+    ctx.beginPath();
+    ctx.arc(this.X(x), this.Y(y), R * wobble, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath();
+    ctx.ellipse(this.X(x) - R * 0.34, this.Y(y) - R * 0.4, R * 0.16, R * 0.09, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawBlock(b: { w: number; h: number; mat: Material; seed: number; hp: number; maxHp: number }, x: number, y: number, angle: number) {
@@ -1145,7 +1380,7 @@ export class Renderer {
     ctx.rotate(-angle);
 
     if (abilityReady) {
-      const pulse = this.reduceMotion ? 1.18 : 1.18 + Math.sin(performance.now() / 180) * 0.06;
+      const pulse = this.motionOff ? 1.18 : 1.18 + Math.sin(performance.now() / 180) * 0.06;
       ctx.strokeStyle = "rgba(255, 250, 210, 0.55)";
       ctx.lineWidth = Math.max(1.5, R * 0.07);
       ctx.beginPath();
@@ -1173,7 +1408,7 @@ export class Renderer {
       ctx.moveTo(R * 0.12, -R * 0.95);
       ctx.quadraticCurveTo(R * 0.3, -R * 1.3, R * 0.16, -R * 1.5);
       ctx.stroke();
-      const spark = this.reduceMotion ? 2.5 : 2.5 + Math.sin(performance.now() / 90) * 1.2;
+      const spark = this.motionOff ? 2.5 : 2.5 + Math.sin(performance.now() / 90) * 1.2;
       ctx.fillStyle = "#ffb347";
       ctx.beginPath();
       ctx.arc(R * 0.16, -R * 1.55, Math.max(1.5, R * 0.09 + spark * 0.4), 0, Math.PI * 2);
@@ -1199,6 +1434,16 @@ export class Renderer {
       ctx.quadraticCurveTo(R * 0.98, -R * 0.7, R * 0.95, R * 0.12);
       ctx.quadraticCurveTo(R * 0.8, R * 0.9, -R * 0.15, R * 0.95);
       ctx.quadraticCurveTo(-R * 0.7, R * 0.85, -R * 0.95, R * 0.15);
+    } else if (type === "white") {
+      ctx.ellipse(0, 0, R * 0.9, R * 1.06, 0, 0, Math.PI * 2);
+    } else if (type === "orange") {
+      ctx.ellipse(0, 0, R * 1.02, R * 0.96, 0, 0, Math.PI * 2);
+    } else if (type === "green") {
+      ctx.moveTo(-R, 0);
+      ctx.quadraticCurveTo(-R * 0.9, -R, R * 0.12, -R);
+      ctx.quadraticCurveTo(R * 1.05, -R * 0.75, R * 0.98, R * 0.12);
+      ctx.quadraticCurveTo(R * 0.82, R, -R * 0.2, R);
+      ctx.quadraticCurveTo(-R * 0.92, R * 0.8, -R, 0);
     } else {
       ctx.arc(0, 0, R, 0, Math.PI * 2);
     }
@@ -1212,6 +1457,27 @@ export class Renderer {
     ctx.ellipse(R * 0.06, R * 0.42, R * 0.48, R * 0.32, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    if (type === "pink") {
+      ctx.fillStyle = "rgba(255, 190, 214, 0.85)";
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(R * 0.12 + side * R * 0.38, R * 0.12, R * 0.17, R * 0.11, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === "orange") {
+      ctx.fillStyle = "rgba(150, 70, 10, 0.55)";
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(R * 0.2 + (i - 1) * R * 0.17, R * 0.06, R * 0.045, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === "white") {
+      ctx.fillStyle = "rgba(220, 214, 192, 0.75)";
+      ctx.beginPath();
+      ctx.ellipse(-R * 0.05, R * 0.52, R * 0.52, R * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const eyeY = -R * 0.22;
     ctx.fillStyle = "#fffdf2";
@@ -1326,7 +1592,7 @@ export class Renderer {
 
     const ctx = this.ctx;
     const x = direction > 0 ? this.W - 34 : 34;
-    const y = this.H * 0.48 + (this.reduceMotion ? 0 : Math.sin(this.time * 3) * 2);
+    const y = this.H * 0.48 + (this.motionOff ? 0 : Math.sin(this.time * 3) * 2);
     ctx.fillStyle = "rgba(255, 242, 210, 0.94)";
     ctx.strokeStyle = "#3f2411";
     ctx.lineWidth = 3;

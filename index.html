@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#49b6ea" />
     <link rel="icon" href="data:," />
-    <title>Very Angry Birds · Physics Slingshot</title>
+    <title>Very Angry Birds · 8 Birds, 16 Levels</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body class="menu-open">
@@ -59,27 +59,37 @@
         </div>
       </div>
 
-      <div class="game-hint" id="gameHint">Drag the bird to aim, release to launch</div>
-      <div class="ability-hint" id="abilityHint" hidden></div>
+      <div class="game-hint" id="gameHint" role="status">Drag the bird back, release to launch</div>
+      <div class="ability-hint" id="abilityHint" role="status" hidden></div>
     </main>
 
     <div class="overlay open" id="menuOverlay">
       <div class="menu-card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
         <header class="menu-head">
           <h1 id="menuTitle">VERY<br />ANGRY BIRDS</h1>
-          <p class="menu-tag" id="menuTag">Pull, aim, release — then watch the wood and ice bring themselves down.</p>
+          <p class="menu-tag" id="menuTag">Eight birds, sixteen hand-built forts. Pull, aim, release — then trigger the right ability at the right moment.</p>
         </header>
         <noscript>
           <p class="menu-tag">This game needs JavaScript enabled.</p>
         </noscript>
+        <p class="menu-progress" id="menuProgress">0 / 16 levels cleared · 0 stars</p>
         <div class="level-list" id="levelList"></div>
+        <p class="menu-formation" id="menuFormation">Fixed formation per level · clear one to unlock the next</p>
+        <details class="bird-guide" id="birdGuide">
+          <summary>
+            <strong id="menuRosterLabel">Bird roster</strong>
+            <small id="menuRosterSummary">Eight abilities, one launch each</small>
+          </summary>
+          <ul class="bird-list" id="birdList"></ul>
+        </details>
         <footer class="menu-foot">
           <button class="btn primary" id="btnResume" type="button" hidden>Resume game</button>
-          <span class="keys" id="menuKeys">Arrows aim · Space launches / ability · drag empty space to pan · R restarts</span>
+          <span class="keys" id="menuKeys">Arrows aim · Space launches / ability · tap in flight · drag empty space to pan · R restarts · M mutes</span>
           <div class="lang-switch" role="group" aria-label="Language" data-lang-group>
             <button class="lang-btn" type="button" data-lang="en" aria-pressed="true">EN</button>
             <button class="lang-btn" type="button" data-lang="zh" aria-pressed="false">中文</button>
           </div>
+          <button class="link-btn" id="btnMotion" type="button" aria-pressed="true">Motion effects: on</button>
           <button class="link-btn" id="btnReset" type="button">Clear progress</button>
         </footer>
       </div>

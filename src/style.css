@@ -310,8 +310,158 @@ body {
 
 .level-list {
   display: grid;
-  gap: 10px;
+  gap: 18px;
   margin: 18px 0 20px;
+}
+
+.chapter-group {
+  display: grid;
+  gap: 8px;
+}
+
+.chapter-head {
+  display: grid;
+  gap: 2px;
+  padding: 2px 2px 0;
+}
+
+.chapter-head strong {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffe0a3;
+}
+
+.chapter-head small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e7d3ad;
+}
+
+.menu-progress {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffe0a3;
+}
+
+.menu-formation {
+  margin: -6px 0 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e7d3ad;
+}
+
+.level-formation {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.mini-tok {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(43, 26, 13, 0.7);
+  display: inline-block;
+}
+
+.bird-guide {
+  margin: 0 0 18px;
+  border: 2px solid rgba(255, 226, 174, 0.3);
+  border-radius: 10px;
+  background: rgba(38, 22, 10, 0.22);
+}
+
+.bird-guide summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  color: #ffe0a3;
+  border-radius: 8px;
+}
+
+.bird-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.bird-guide summary::after {
+  content: "＋";
+  margin-left: auto;
+  font-weight: 800;
+}
+
+.bird-guide[open] summary::after {
+  content: "−";
+}
+
+.bird-guide summary strong {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.bird-guide summary small {
+  font-size: 12px;
+  color: #e7d3ad;
+}
+
+.bird-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.bird-entry {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(255, 242, 210, 0.08);
+}
+
+.bird-dot {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 1.5px solid #2b1a0d;
+  display: inline-block;
+}
+
+.bird-entry-main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bird-entry-main strong {
+  font-size: 13px;
+  color: #fff3d6;
+}
+
+.bird-entry-main small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #f0dfc0;
+}
+
+.bird-entry-main em {
+  font-size: 11.5px;
+  line-height: 1.45;
+  font-style: normal;
+  color: #cbb68f;
 }
 
 .level-card {

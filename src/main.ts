@@ -1,11 +1,13 @@
 import { Renderer, type CameraState, type DrawInfo, type ScenePhase } from "./render";
 import { GameWorld, type BirdEntity } from "./world";
-import { LEVELS } from "./levels";
+import { CHAPTERS, LEVELS } from "./levels";
+import { BIRDS } from "./birds";
 import { Sfx } from "./audio";
 import {
   applyDocumentLang,
   getLang,
   levelName,
+  localized,
   onLangChange,
   setLang,
   t,
@@ -21,6 +23,7 @@ import {
 import type { BirdType } from "./types";
 
 const PROGRESS_KEY = "vab:progress";
+const MOTION_KEY = "vab:motion";
 const STEP = 1 / 60;
 
 interface BestScore {
@@ -37,6 +40,8 @@ interface DebugApi {
     score: number;
     pigs: number;
     queue: number;
+    stars: number;
+    combo: number;
     active: { x: number; y: number; speed: number; type: BirdType } | null;
     result: "won" | "lost" | null;
   };
@@ -92,11 +97,15 @@ class Game {
   private level = LEVELS[0];
   private levelIndex = 0;
   private phase: ScenePhase = "menu";
-  private camera: CameraState = { x: LEVELS[0].cameraStart, viewHeight: AIM_VIEW_HEIGHT };
+  private camera: CameraState = {
+    x: LEVELS[0].cameraStart,
+    viewHeight: LEVELS[0].viewHeight ?? AIM_VIEW_HEIGHT,
+  };
+  private aimView = LEVELS[0].viewHeight ?? AIM_VIEW_HEIGHT;
 
   private queue: BirdType[] = [];
+  private activeBirds: BirdEntity[] = [];
   private pull = { x: 0, y: 0 };
-  private activeBird: BirdEntity | null = null;
 
   private dragging = false;
   private panning = false;
@@ -117,6 +126,7 @@ class Game {
   private progress: Progress = loadProgress();
   private menuOpen = true;
   private resultOpen = false;
+  private motionOn = localStorage.getItem(MOTION_KEY) !== "0";
 
   private hud = byId("hud");
   private hudLevel = byId("hudLevel");
@@ -125,6 +135,11 @@ class Game {
   private hudScoreLabel = byId("hudScoreLabel");
   private menuTag = byId("menuTag");
   private menuKeys = byId("menuKeys");
+  private menuProgress = byId("menuProgress");
+  private menuFormation = byId("menuFormation");
+  private menuRosterLabel = byId("menuRosterLabel");
+  private menuRosterSummary = byId("menuRosterSummary");
+  private birdList = byId("birdList");
   private resultScoreLabel = byId("resultScoreLabel");
   private birdTokens = byId("birdTokens");
   private gameHint = byId("gameHint");
@@ -143,6 +158,7 @@ class Game {
   private btnResultLevels = byId("btnResultLevels");
   private btnResume = byId("btnResume");
   private btnReset = byId("btnReset");
+  private btnMotion = byId("btnMotion");
   private iconSoundOn = byId("iconSoundOn");
   private iconSoundOff = byId("iconSoundOff");
   private btnSound = byId("btnSound");
@@ -150,7 +166,7 @@ class Game {
   private lastQueueSig = "";
   private lastScore = -1;
   private lastAbilitySig = "";
-  private hintKey: "hint.aim" | "hint.weak" | "hint.retry" | null = null;
+  private hintKind: "level" | "retry" | null = null;
   private hintTimer = 0;
   private resetArmed = false;
   private resetTimer = 0;
@@ -158,10 +174,13 @@ class Game {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new Renderer(canvas);
+    this.renderer.setMotionEnabled(this.motionOn);
     this.menuWorld = new GameWorld(LEVELS[0]);
     this.bindUi();
     this.renderLevelCards();
+    this.renderBirdGuide();
     this.syncSoundButton();
+    this.syncMotionButton();
     this.updateHud(true);
     this.applyLanguage();
     onLangChange(() => this.applyLanguage());
@@ -209,12 +228,24 @@ class Game {
       this.sfx.click();
       this.canvas.focus();
     });
-    byId("btnResultRetry").addEventListener("click", () => {
+    this.btnMotion.addEventListener("click", () => {
+      this.sfx.init();
+      this.motionOn = !this.motionOn;
+      this.renderer.setMotionEnabled(this.motionOn);
+      try {
+        localStorage.setItem(MOTION_KEY, this.motionOn ? "1" : "0");
+      } catch {
+        /* setting is best-effort */
+      }
+      this.syncMotionButton();
+      this.sfx.click();
+    });
+    this.btnResultRetry.addEventListener("click", () => {
       this.sfx.init();
       this.sfx.click();
       this.startLevel(this.levelIndex);
     });
-    byId("btnResultLevels").addEventListener("click", () => {
+    this.btnResultLevels.addEventListener("click", () => {
       this.sfx.init();
       this.sfx.click();
       this.openMenu();
@@ -247,11 +278,15 @@ class Game {
     this.resultScoreLabel.textContent = t("result.score");
     this.menuTag.textContent = t("menu.tagline");
     this.menuKeys.textContent = t("menu.keys");
+    this.menuFormation.textContent = t("menu.formation");
+    this.menuRosterLabel.textContent = t("menu.roster");
+    this.menuRosterSummary.textContent = t("menu.rosterSummary");
     this.btnResume.textContent = t("menu.resume");
     this.btnReset.textContent = this.resetArmed ? t("menu.resetConfirm") : t("menu.reset");
     this.btnResultRetry.textContent = t("result.retry");
     this.btnResultLevels.textContent = t("result.levels");
     this.btnNext.textContent = t("result.next");
+    this.syncMotionButton();
 
     const restart = byId("btnRestart");
     restart.setAttribute("aria-label", t("restart.label"));
@@ -272,8 +307,10 @@ class Game {
     this.lastAbilitySig = "";
     this.updateHud(true);
     this.renderLevelCards();
+    this.renderBirdGuide();
     if (this.resultOpen) this.renderResult(this.phase === "won");
-    if (this.hintKey) this.gameHint.textContent = t(this.hintKey);
+    if (this.hintKind === "level") this.gameHint.textContent = localized(this.level.hint);
+    else if (this.hintKind === "retry") this.gameHint.textContent = t("hint.retry");
     this.syncSoundButton();
   }
 
@@ -348,12 +385,22 @@ class Game {
       return;
     }
 
+    if (this.resultOpen && (e.key === "r" || e.key === "R")) {
+      this.sfx.init();
+      this.startLevel(this.levelIndex);
+      e.preventDefault();
+      return;
+    }
+
     if (e.key === "Escape") {
       if (this.resultOpen) {
         this.closeResult();
         this.openMenu();
       } else if (this.menuOpen) {
-        if (this.world && (this.phase === "aiming" || this.phase === "flying" || this.phase === "waiting")) {
+        if (
+          this.world &&
+          (this.phase === "aiming" || this.phase === "flying" || this.phase === "waiting")
+        ) {
           this.closeMenu();
         }
       } else if (this.world) {
@@ -368,7 +415,13 @@ class Game {
     const onButton = target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement;
     if (onButton && (e.key === " " || e.key === "Enter")) return;
 
-    if (e.key === " " || e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (
+      e.key === " " ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowDown" ||
+      e.key === "ArrowLeft" ||
+      e.key === "ArrowRight"
+    ) {
       e.preventDefault();
     }
 
@@ -431,7 +484,7 @@ class Game {
       -this.pull.x * SLING_POWER,
       -this.pull.y * SLING_POWER,
     );
-    this.activeBird = bird;
+    this.activeBirds = [bird];
     this.phase = "flying";
     this.flightTime = 0;
     this.stillTime = 0;
@@ -442,32 +495,21 @@ class Game {
     this.renderer.shake(2.5);
     this.hideGameHint();
     this.updateHud(true);
+    this.updateAbilityHint(true);
   }
 
   private useAbility(): boolean {
-    const bird = this.activeBird;
-    if (!bird || this.phase !== "flying" || bird.abilityUsed || !this.world) return false;
-    if (bird.type === "red") return false;
-    bird.abilityUsed = true;
-    const p = bird.body.getPosition();
-
-    if (bird.type === "yellow") {
-      const v = bird.body.getLinearVelocity();
-      const speed = Math.hypot(v.x, v.y);
-      const nx = speed > 0.1 ? v.x / speed : 1;
-      const ny = speed > 0.1 ? v.y / speed : 0;
-      const boosted = Math.min(34, Math.max(15, speed * 1.8));
-      bird.body.setLinearVelocity({ x: nx * boosted, y: Math.max(ny * boosted, 3) });
-      bird.body.setAngularVelocity(0);
-      this.sfx.boost();
-      this.renderer.boostBurst(p.x, p.y);
-      this.renderer.shake(2);
-    } else {
-      this.world.explode(p.x, p.y);
-      this.world.removeBird(bird);
-      this.activeBird = null;
-      this.stillTime = 0;
-    }
+    if (!this.world || this.phase !== "flying") return false;
+    const bird = this.activeBirds.find(
+      (candidate) =>
+        candidate.type !== "red" &&
+        !candidate.abilityUsed &&
+        this.world!.birds.includes(candidate),
+    );
+    if (!bird) return false;
+    this.world.useAbility(bird);
+    this.activeBirds = [...this.world.birds];
+    this.sfx.ability(bird.type);
     this.updateAbilityHint(true);
     return true;
   }
@@ -481,7 +523,7 @@ class Game {
     this.world = new GameWorld(level);
     this.phase = "aiming";
     this.queue = [...level.birds];
-    this.activeBird = null;
+    this.activeBirds = [];
     this.pull = { x: 0, y: 0 };
     this.dragging = false;
     this.panning = false;
@@ -493,7 +535,8 @@ class Game {
     this.nextBirdTimer = 0;
     this.loseTimer = 0;
     this.resultShown = false;
-    this.camera.viewHeight = AIM_VIEW_HEIGHT;
+    this.aimView = level.viewHeight ?? AIM_VIEW_HEIGHT;
+    this.camera.viewHeight = this.aimView;
     this.camera.x = this.aimingCameraX();
     this.renderer.reset();
     this.closeResult();
@@ -502,16 +545,38 @@ class Game {
     this.lastScore = -1;
     this.syncSoundButton();
     this.updateHud(true);
-    this.showGameHint(index === 0 ? "hint.aim" : "hint.weak");
+    this.showLevelHint();
+    this.updateAbilityHint(true);
     this.canvas.focus();
+  }
+
+  private showLevelHint() {
+    this.hintKind = "level";
+    this.gameHint.textContent = localized(this.level.hint);
+    this.gameHint.classList.remove("fade");
+    window.clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => this.gameHint.classList.add("fade"), 5200);
+  }
+
+  private showRetryHint() {
+    this.hintKind = "retry";
+    this.gameHint.textContent = t("hint.retry");
+    this.gameHint.classList.remove("fade");
+    window.clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => this.gameHint.classList.add("fade"), 3200);
+  }
+
+  private hideGameHint() {
+    window.clearTimeout(this.hintTimer);
+    this.gameHint.classList.add("fade");
   }
 
   private finishLevel(won: boolean) {
     if (this.phase === "won" || this.phase === "lost") return;
     if (!this.world) return;
     this.resultShown = false;
-    this.resultTimer = 1.05;
-    this.activeBird = null;
+    this.resultTimer = 0.45;
+    this.activeBirds = [];
     this.dragging = false;
     this.panning = false;
     this.pull = { x: 0, y: 0 };
@@ -545,18 +610,18 @@ class Game {
   }
 
   private starCount(score: number) {
-    const t = this.level.stars;
-    if (score >= t[2]) return 3;
-    if (score >= t[1]) return 2;
+    const thresholds = this.level.stars;
+    if (score >= thresholds[2]) return 3;
+    if (score >= thresholds[1]) return 2;
     return 1;
   }
 
   private endShot() {
     if (this.phase !== "flying") return;
     this.phase = "waiting";
-    this.activeBird = null;
+    this.activeBirds = [];
     this.nextBirdTimer = 0.75;
-    this.loseTimer = 1.35;
+    this.loseTimer = 0.6;
     this.updateAbilityHint(true);
   }
 
@@ -570,9 +635,10 @@ class Game {
     this.flightTime = 0;
     this.stillTime = 0;
     for (const bird of [...this.world.birds]) this.world.removeBird(bird);
+    this.activeBirds = [];
     this.updateHud(true);
     this.updateAbilityHint(true);
-    this.showGameHint("hint.retry");
+    this.showRetryHint();
   }
 
   private loop = (now: number) => {
@@ -598,19 +664,25 @@ class Game {
       this.consumeEvents();
     }
 
+    this.activeBirds = this.activeBirds.filter((bird) => this.world!.birds.includes(bird));
+
     if (this.phase === "flying") {
       this.flightTime += dt;
-      const bird = this.activeBird;
-      if (!bird || !this.world.birds.includes(bird)) {
+      const birds = this.world.birds;
+      if (birds.length === 0) {
         this.stillTime += dt;
         if (this.stillTime > 0.9) this.endShot();
       } else {
-        const p = bird.body.getPosition();
-        const v = bird.body.getLinearVelocity();
-        if (v.length() < 0.4) this.stillTime += dt;
+        const moving = birds.some((bird) => bird.body.getLinearVelocity().length() >= 0.4);
+        if (!moving) this.stillTime += dt;
         else this.stillTime = 0;
-        const out = p.x < -6 || p.x > this.level.worldWidth + 12 || p.y < -4;
-        if (this.stillTime > 1.05 || out || this.flightTime > 12) this.endShot();
+        const allOut = birds.every((bird) => {
+          const p = bird.body.getPosition();
+          return p.x < -6 || p.x > this.level.worldWidth + 12 || p.y < -4;
+        });
+        const lead = birds[0].body.getPosition();
+        const out = lead.x < -6 || lead.x > this.level.worldWidth + 12 || lead.y < -4;
+        if (this.stillTime > 1.05 || allOut || out || this.flightTime > 13) this.endShot();
       }
     } else if (this.phase === "waiting") {
       if (this.queue.length === 0) {
@@ -640,20 +712,20 @@ class Game {
   }
 
   private aimingCameraX() {
-    const viewW =
-      this.renderer.H > 0 ? (this.renderer.W / this.renderer.H) * this.camera.viewHeight : 0;
+    const viewW = this.renderer.H > 0 ? (this.renderer.W / this.renderer.H) * this.aimView : 0;
     if (!viewW) return this.level.cameraStart;
     const start = this.level.cameraStart;
     const slingFrac = (this.level.slingX - (start - viewW / 2)) / viewW;
-    if (slingFrac < 0.06) return this.level.slingX + viewW * 0.4;
+    if (slingFrac < 2.4 / viewW) return this.level.slingX + viewW * 0.4;
     return start;
   }
 
   private updateCamera(dt: number) {
     if (!this.manualCamera) {
       let targetX = this.aimingCameraX();
-      if (this.phase === "flying" && this.activeBird) {
-        targetX = this.activeBird.body.getPosition().x + 2.7;
+      const lead = this.activeBirds[0];
+      if (this.phase === "flying" && lead) {
+        targetX = lead.body.getPosition().x + 2.7;
       } else if (this.phase === "flying" || this.phase === "won" || this.phase === "lost") {
         targetX = this.camera.x;
       }
@@ -662,7 +734,7 @@ class Game {
     }
     this.camera.x = this.clampCameraX(this.camera.x);
 
-    const targetVH = this.phase === "flying" ? FLIGHT_VIEW_HEIGHT : AIM_VIEW_HEIGHT;
+    const targetVH = this.phase === "flying" ? FLIGHT_VIEW_HEIGHT : this.aimView;
     const kv = 1 - Math.exp(-dt * 2.6);
     this.camera.viewHeight += (targetVH - this.camera.viewHeight) * kv;
   }
@@ -696,6 +768,24 @@ class Game {
         this.renderer.explosionBurst(e.x, e.y, e.radius);
       } else if (e.t === "score") {
         this.renderer.addScore(e.x, e.y, e.amount);
+      } else if (e.t === "combo") {
+        this.renderer.addCombo(e.x, e.y, e.count);
+        this.sfx.combo(e.count);
+      } else if (e.t === "boost") {
+        this.renderer.boostBurst(e.x, e.y);
+        this.renderer.shake(2);
+      } else if (e.t === "split") {
+        this.renderer.abilityBurst(e.x, e.y, "#7bd0ff", 20);
+      } else if (e.t === "egg-drop") {
+        this.renderer.eggBurst(e.x, e.y);
+      } else if (e.t === "boomerang") {
+        this.renderer.abilityBurst(e.x, e.y, "#b8f27f", 16);
+      } else if (e.t === "inflate") {
+        this.renderer.inflateBurst(e.x, e.y);
+      } else if (e.t === "bubble") {
+        this.renderer.bubbleBurst(e.x, e.y);
+      } else if (e.t === "bubble-pop") {
+        this.renderer.bubblePop(e.x, e.y);
       }
     }
   }
@@ -732,13 +822,9 @@ class Game {
       this.birdTokens.replaceChildren();
       for (const type of this.queue) {
         const tok = document.createElement("span");
-        tok.className = `tok ${type}`;
-        tok.title =
-          type === "red"
-            ? t("bird.red")
-            : type === "yellow"
-              ? t("bird.yellow")
-              : t("bird.black");
+        tok.className = "tok";
+        tok.style.background = BIRDS[type].color;
+        tok.title = localized(BIRDS[type].name);
         this.birdTokens.append(tok);
       }
       if (this.queue.length === 0) {
@@ -754,34 +840,22 @@ class Game {
   private updateAbilityHint(force = false) {
     let show = false;
     let text = "";
-    if (
-      !this.menuOpen &&
-      this.phase === "flying" &&
-      this.activeBird &&
-      !this.activeBird.abilityUsed &&
-      this.activeBird.type !== "red"
-    ) {
+    const bird = this.activeBirds.find(
+      (candidate) =>
+        candidate.type !== "red" &&
+        !candidate.abilityUsed &&
+        this.world !== null &&
+        this.world.birds.includes(candidate),
+    );
+    if (!this.menuOpen && this.phase === "flying" && bird) {
       show = true;
-      text = t(this.activeBird.type === "yellow" ? "ability.boost" : "ability.bomb");
+      text = t("ability.use", { action: localized(BIRDS[bird.type].action) });
     }
     const sig = show ? text : "";
     if (!force && sig === this.lastAbilitySig) return;
     this.lastAbilitySig = sig;
     this.abilityHint.hidden = !show;
     if (show) this.abilityHint.innerHTML = text;
-  }
-
-  private showGameHint(key: "hint.aim" | "hint.weak" | "hint.retry") {
-    this.hintKey = key;
-    this.gameHint.textContent = t(key);
-    this.gameHint.classList.remove("fade");
-    window.clearTimeout(this.hintTimer);
-    this.hintTimer = window.setTimeout(() => this.gameHint.classList.add("fade"), 4200);
-  }
-
-  private hideGameHint() {
-    window.clearTimeout(this.hintTimer);
-    this.gameHint.classList.add("fade");
   }
 
   private openMenu() {
@@ -825,13 +899,19 @@ class Game {
     this.resultStars.setAttribute("aria-label", t("result.starsAria", { n: stars }));
     this.resultScore.textContent = String(score);
     this.resultBest.textContent = best
-      ? t("result.best", { score: best.score })
+      ? t("result.best", { score: best.score }) + (won && score >= best.score ? ` · ${t("result.newBest")}` : "")
       : t("result.noRecord");
+    const combo = this.world?.maxCombo ?? 0;
+    const chain = combo > 1 ? ` · ${t("result.chain", { n: combo })}` : "";
+    const usedShots = this.level.birds.length - this.queue.length;
+    const oneShot = won && usedShots === 1 ? ` · ${t("result.oneShot")}` : "";
     this.resultNote.textContent = won
-      ? this.queue.length > 0
-        ? t("result.bonus", { n: this.queue.length, bonus: this.queue.length * 10000 })
-        : t("result.allBirds")
-      : t("result.tip");
+      ? `${
+          this.queue.length > 0
+            ? t("result.bonus", { n: this.queue.length, bonus: this.queue.length * 10000 })
+            : t("result.allBirds")
+        }${chain}${oneShot}`
+      : `${localized(this.level.tip)}${chain}`;
     this.btnNext.hidden = !won || this.levelIndex >= LEVELS.length - 1;
   }
 
@@ -844,7 +924,7 @@ class Game {
     this.resultOpen = true;
     this.hud.inert = true;
     this.canvas.inert = true;
-    const focusTarget = this.btnNext.hidden ? byId("btnResultRetry") : this.btnNext;
+    const focusTarget = this.btnNext.hidden ? this.btnResultRetry : this.btnNext;
     requestAnimationFrame(() => focusTarget.focus());
   }
 
@@ -866,48 +946,99 @@ class Game {
 
   private renderLevelCards() {
     this.levelList.replaceChildren();
-    LEVELS.forEach((level, index) => {
-      const unlocked = index === 0 || this.progress[level.id - 1] !== undefined;
+    let done = 0;
+    let totalStars = 0;
+    for (const level of LEVELS) {
       const best = this.progress[level.id];
-      const stars = best?.stars ?? 0;
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "level-card";
-      if (!unlocked) card.classList.add("locked");
-      if (this.world && this.level.id === level.id && !this.resultOpen) card.classList.add("current");
-      card.disabled = !unlocked;
-      const starsHtml = [0, 1, 2]
-        .map((i) => `<span class="${i < stars ? "on" : ""}">★</span>`)
-        .join("");
-      const name = levelName(level.id);
-      const detail = !unlocked
-        ? t("level.locked")
-        : best
-          ? t("level.best", { score: best.score })
-          : t("level.noRecord", { n: level.birds.length });
-      card.innerHTML = `
-        <span class="level-no">${String(level.id).padStart(2, "0")}</span>
-        <span class="level-main">
-          <strong>${name}</strong>
-          <small>${detail}</small>
-        </span>
-        <span class="level-stars" aria-hidden="true">${starsHtml}</span>
-      `;
-      const aria = unlocked
-        ? best
-          ? t("level.ariaPlayed", { n: level.id, name, stars, score: best.score })
-          : t("level.ariaNew", { n: level.id, name, stars })
-        : t("level.ariaLocked", { n: level.id, name });
-      card.setAttribute("aria-label", aria);
-      if (unlocked) {
-        card.addEventListener("click", () => {
-          this.sfx.init();
-          this.sfx.click();
-          this.startLevel(index);
-        });
-      }
-      this.levelList.append(card);
+      if (best) done += 1;
+      totalStars += best?.stars ?? 0;
+    }
+    this.menuProgress.textContent = t("menu.progress", {
+      done,
+      total: LEVELS.length,
+      stars: totalStars,
     });
+
+    for (const chapter of CHAPTERS) {
+      const group = document.createElement("div");
+      group.className = "chapter-group";
+      const head = document.createElement("div");
+      head.className = "chapter-head";
+      head.innerHTML = `<strong>${localized(chapter.name)}</strong><small>${localized(chapter.blurb)}</small>`;
+      group.append(head);
+
+      for (const level of LEVELS.filter((entry) => entry.chapter === chapter.id)) {
+        const index = LEVELS.indexOf(level);
+        const unlocked = index === 0 || this.progress[LEVELS[index - 1].id] !== undefined;
+        const best = this.progress[level.id];
+        const stars = best?.stars ?? 0;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "level-card";
+        if (!unlocked) card.classList.add("locked");
+        if (this.world && this.level.id === level.id && !this.resultOpen) card.classList.add("current");
+        card.disabled = !unlocked;
+        const starsHtml = [0, 1, 2]
+          .map((i) => `<span class="${i < stars ? "on" : ""}">★</span>`)
+          .join("");
+        const name = levelName(level.id);
+        const detail = !unlocked
+          ? t("level.locked")
+          : best
+            ? t("level.best", { score: best.score })
+            : t("level.noRecord", { n: level.birds.length });
+        const formation = level.birds
+          .map((type) => `<i class="mini-tok" style="background:${BIRDS[type].color}" title="${localized(BIRDS[type].name)}"></i>`)
+          .join("");
+        card.innerHTML = `
+          <span class="level-no">${String(level.id).padStart(2, "0")}</span>
+          <span class="level-main">
+            <strong>${name}</strong>
+            <small>${detail}</small>
+            <span class="level-formation" aria-hidden="true">${formation}</span>
+          </span>
+          <span class="level-stars" aria-hidden="true">${starsHtml}</span>
+        `;
+        const aria = unlocked
+          ? best
+            ? t("level.ariaPlayed", { n: level.id, name, stars, score: best.score })
+            : t("level.ariaNew", { n: level.id, name, stars })
+          : t("level.ariaLocked", { n: level.id, name });
+        card.setAttribute("aria-label", aria);
+        const formationNames = level.birds.map((type) => localized(BIRDS[type].name)).join(", ");
+        card.setAttribute("title", t("level.formationAria", { birds: formationNames }));
+        if (unlocked) {
+          card.addEventListener("click", () => {
+            this.sfx.init();
+            this.sfx.click();
+            this.startLevel(index);
+          });
+        }
+        group.append(card);
+      }
+      this.levelList.append(group);
+    }
+  }
+
+  private renderBirdGuide() {
+    this.birdList.replaceChildren();
+    for (const bird of Object.values(BIRDS)) {
+      const item = document.createElement("li");
+      item.className = "bird-entry";
+      item.innerHTML = `
+        <i class="bird-dot" style="background:${bird.color}" aria-hidden="true"></i>
+        <span class="bird-entry-main">
+          <strong>${localized(bird.name)}</strong>
+          <small>${localized(bird.ability)}</small>
+          <em>${localized(bird.timing)}</em>
+        </span>
+      `;
+      item.setAttribute(
+        "aria-label",
+        t("bird.guideAria", { name: localized(bird.name), ability: localized(bird.ability) }),
+      );
+      this.birdList.append(item);
+    }
   }
 
   private handleReset() {
@@ -942,8 +1073,14 @@ class Game {
     this.btnSound.setAttribute("title", `${t(muted ? "sound.unmute" : "sound.mute")} (M)`);
   }
 
+  private syncMotionButton() {
+    this.btnMotion.textContent = `${t("menu.motion")}: ${t(this.motionOn ? "menu.motionOn" : "menu.motionOff")}`;
+    this.btnMotion.setAttribute("aria-pressed", String(this.motionOn));
+    this.btnMotion.setAttribute("aria-label", `${t("menu.motion")} (${t(this.motionOn ? "menu.motionOn" : "menu.motionOff")})`);
+  }
+
   private debugState() {
-    const bird = this.activeBird;
+    const bird = this.activeBirds[0];
     const v = bird?.body.getLinearVelocity();
     const active = bird
       ? {
@@ -961,6 +1098,8 @@ class Game {
       score: this.world?.score ?? 0,
       pigs: this.world?.pigsAlive ?? 0,
       queue: this.queue.length,
+      stars: this.world ? this.starCount(this.world.score) : 0,
+      combo: this.world?.maxCombo ?? 0,
       active,
       result,
     };

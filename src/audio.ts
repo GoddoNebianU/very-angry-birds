@@ -151,8 +151,35 @@ export class Sfx {
     this.noiseBurst(0.12, 0.16, "bandpass", 1600, 1.4);
   }
 
-  birdAbility(type: BirdType) {
-    if (type === "yellow") this.boost();
+  ability(type: BirdType) {
+    if (this.muted || !this.ctx) return;
+    if (type === "yellow") {
+      this.boost();
+    } else if (type === "blue") {
+      this.tone("triangle", 520, 940, 0.12, 0.07);
+      this.tone("triangle", 700, 1240, 0.12, 0.06, 0.05);
+      this.noiseBurst(0.12, 0.12, "highpass", 3000, 0.8);
+    } else if (type === "white") {
+      this.tone("sine", 900, 420, 0.18, 0.07);
+      this.noiseBurst(0.16, 0.12, "bandpass", 1600, 1.2);
+    } else if (type === "green") {
+      this.tone("sawtooth", 260, 720, 0.22, 0.06);
+      this.noiseBurst(0.2, 0.1, "bandpass", 1200, 0.9);
+    } else if (type === "orange") {
+      this.tone("sine", 180, 520, 0.24, 0.1);
+      this.noiseBurst(0.22, 0.2, "lowpass", 700, 0.8);
+    } else if (type === "pink") {
+      this.tone("sine", 420, 820, 0.3, 0.06);
+      this.tone("sine", 640, 1080, 0.3, 0.04, 0.08);
+    } else if (type === "black") {
+      this.noiseBurst(0.16, 0.12, "highpass", 2400, 0.7);
+    }
+  }
+
+  combo(count: number) {
+    if (this.muted || !this.ctx) return;
+    const base = 660 + Math.min(4, count) * 110;
+    this.tone("triangle", base, base * 1.4, 0.14, 0.06);
   }
 
   click() {

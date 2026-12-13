@@ -8,7 +8,11 @@
     "start": "bun src/server.ts",
     "build": "bun build ./index.html --outdir dist --minify",
     "build:pages": "vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "test:levels": "bun test tests/playability.test.ts",
+    "simulate": "bun scripts/simulate.ts",
+    "verify": "bun run typecheck && bun run build && bun test"
   },
   "dependencies": {
     "planck": "^1.5.1"
