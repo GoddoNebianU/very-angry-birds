@@ -12,7 +12,7 @@
 
 An Angry Birds-style slingshot game built with Canvas 2D, planck.js (a JavaScript port of Box2D 2.x), and Bun. Pull the bird back, let go, and watch wooden beams, ice pillars, and stone columns crack and collapse under real rigid-body collisions — crushing the green pigs hiding inside. Three levels, three bird abilities, a hand-drawn look rendered entirely in code, and no external image or audio assets.
 
-Play in the browser: <https://godgonebianu.github.io/very-angry-birds/>
+Play in the browser: <https://goddonebianu.github.io/very-angry-birds/>
 
 ![Main menu](screenshots/menu.png)
 

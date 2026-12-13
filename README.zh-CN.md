@@ -12,7 +12,7 @@
 
 一个用 Canvas 2D、planck.js（Box2D 2.x 的 JavaScript 移植）和 Bun 写的弹弓物理游戏。拖住弹弓上的小鸟，松手把它甩出去，看木梁、冰柱和石柱在真实刚体碰撞下折断、倒塌，把藏在里面的绿猪压扁。三关、三种小鸟技能、程序化绘制的手绘场景，没有任何外部图片或音频文件。
 
-在线游玩：<https://godgonebianu.github.io/very-angry-birds/>
+在线游玩：<https://goddonebianu.github.io/very-angry-birds/>
 
 ![关卡选择](screenshots/menu-zh.png)
 
