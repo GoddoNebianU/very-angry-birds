@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#49b6ea" />
+    <link rel="icon" href="data:," />
+    <title>Very Angry Birds · 物理弹弓</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body class="menu-open">
+    <main>
+      <canvas
+        id="game"
+        class="game-canvas"
+        tabindex="0"
+        role="img"
+        aria-label="愤怒的小鸟游戏画面。拖动弹弓上的小鸟瞄准，松开发射，击倒所有绿猪。"
+      >
+        你的浏览器需要 Canvas 2D 支持才能运行这个游戏。
+      </canvas>
+
+      <div class="hud" id="hud">
+        <div class="hud-card hud-level">
+          <span class="hud-kicker" id="hudLevel">第 1 关</span>
+          <strong id="hudLevelName">木头哨站</strong>
+          <div class="bird-tokens" id="birdTokens" role="group" aria-label="剩余小鸟"></div>
+        </div>
+        <div class="hud-side">
+          <div class="hud-card hud-score">
+            <span class="hud-kicker">得分</span>
+            <strong id="hudScore">0</strong>
+          </div>
+          <button class="icon-btn" id="btnSound" type="button" aria-label="关闭声音" title="声音 (M)">
+            <svg class="icon" id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4z" />
+              <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <path d="M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <svg class="icon" id="iconSoundOff" viewBox="0 0 24 24" aria-hidden="true" hidden>
+              <path d="M4 9v6h4l5 4V5L8 9H4z" />
+              <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnRestart" type="button" aria-label="重新开始本关" title="重玩 (R)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10a8 8 0 1 1 1.6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+              <path d="M4 4.5V10h5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btnMenu" type="button" aria-label="打开关卡选择" title="关卡选择 (Esc)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="game-hint" id="gameHint">拖拽小鸟瞄准，松手发射</div>
+      <div class="ability-hint" id="abilityHint" hidden></div>
+    </main>
+
+    <div class="overlay open" id="menuOverlay">
+      <div class="menu-card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+        <header class="menu-head">
+          <h1 id="menuTitle">VERY<br />ANGRY BIRDS</h1>
+          <p class="menu-tag">拖拽、瞄准、发射，然后看木头和冰自己塌下来。</p>
+        </header>
+        <noscript>
+          <p class="menu-tag">这个游戏需要启用 JavaScript 才能运行。</p>
+        </noscript>
+        <div class="level-list" id="levelList"></div>
+        <footer class="menu-foot">
+          <button class="btn primary" id="btnResume" type="button" hidden>继续游戏</button>
+          <span class="keys">方向键瞄准 · 空格发射/技能 · 拖动空白看远端 · R 重玩</span>
+          <button class="link-btn" id="btnReset" type="button">清除进度</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="overlay" id="resultOverlay" hidden>
+      <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <p class="result-kicker" id="resultKicker">关卡完成</p>
+        <h2 id="resultTitle">木头哨站</h2>
+        <div class="stars big" id="resultStars" aria-label="0 颗星"></div>
+        <p class="result-score">得分 <strong id="resultScore">0</strong></p>
+        <p class="result-best" id="resultBest">尚无记录</p>
+        <p class="result-note" id="resultNote"></p>
+        <div class="result-actions">
+          <button class="btn secondary" id="btnResultRetry" type="button">再试一次</button>
+          <button class="btn secondary" id="btnResultLevels" type="button">关卡选择</button>
+          <button class="btn primary" id="btnNext" type="button">下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
