@@ -3,8 +3,6 @@ import type { LevelDef } from "./types";
 export const LEVELS: LevelDef[] = [
   {
     id: 1,
-    name: "木头哨站",
-    tagline: "两根柱子，一块横梁，两只猪。",
     worldWidth: 50,
     cameraStart: 18,
     slingX: 9,
@@ -31,8 +29,6 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 2,
-    name: "冰塔",
-    tagline: "冰柱撑起木梁，屋顶上还有一只。",
     worldWidth: 55,
     cameraStart: 20,
     slingX: 9,
@@ -63,8 +59,6 @@ export const LEVELS: LevelDef[] = [
   },
   {
     id: 3,
-    name: "石堡",
-    tagline: "石头打底，冰块搭楼，四只猪守着。",
     worldWidth: 60,
     cameraStart: 20.5,
     slingX: 9,

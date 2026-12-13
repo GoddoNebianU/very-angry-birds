@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#49b6ea" />
     <link rel="icon" href="data:," />
-    <title>Very Angry Birds · 物理弹弓</title>
+    <title>Very Angry Birds · Physics Slingshot</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body class="menu-open">
@@ -15,23 +15,23 @@
         class="game-canvas"
         tabindex="0"
         role="img"
-        aria-label="愤怒的小鸟游戏画面。拖动弹弓上的小鸟瞄准，松开发射，击倒所有绿猪。"
+        aria-label="Very Angry Birds game. Drag the bird on the slingshot to aim, release to launch, and knock down every green pig."
       >
-        你的浏览器需要 Canvas 2D 支持才能运行这个游戏。
+        Your browser needs Canvas 2D to run this game.
       </canvas>
 
       <div class="hud" id="hud">
         <div class="hud-card hud-level">
-          <span class="hud-kicker" id="hudLevel">第 1 关</span>
-          <strong id="hudLevelName">木头哨站</strong>
-          <div class="bird-tokens" id="birdTokens" role="group" aria-label="剩余小鸟"></div>
+          <span class="hud-kicker" id="hudLevel">Level 1</span>
+          <strong id="hudLevelName">Wooden Outpost</strong>
+          <div class="bird-tokens" id="birdTokens" role="group" aria-label="Birds left"></div>
         </div>
         <div class="hud-side">
           <div class="hud-card hud-score">
-            <span class="hud-kicker">得分</span>
+            <span class="hud-kicker" id="hudScoreLabel">Score</span>
             <strong id="hudScore">0</strong>
           </div>
-          <button class="icon-btn" id="btnSound" type="button" aria-label="关闭声音" title="声音 (M)">
+          <button class="icon-btn" id="btnSound" type="button" aria-label="Mute sound" title="Sound (M)">
             <svg class="icon" id="iconSoundOn" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4z" />
               <path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -42,13 +42,13 @@
               <path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
             </svg>
           </button>
-          <button class="icon-btn" id="btnRestart" type="button" aria-label="重新开始本关" title="重玩 (R)">
+          <button class="icon-btn" id="btnRestart" type="button" aria-label="Restart level" title="Restart (R)">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 10a8 8 0 1 1 1.6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
               <path d="M4 4.5V10h5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
           </button>
-          <button class="icon-btn" id="btnMenu" type="button" aria-label="打开关卡选择" title="关卡选择 (Esc)">
+          <button class="icon-btn" id="btnMenu" type="button" aria-label="Open level select" title="Level select (Esc)">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
               <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="2.2" />
@@ -59,7 +59,7 @@
         </div>
       </div>
 
-      <div class="game-hint" id="gameHint">拖拽小鸟瞄准，松手发射</div>
+      <div class="game-hint" id="gameHint">Drag the bird to aim, release to launch</div>
       <div class="ability-hint" id="abilityHint" hidden></div>
     </main>
 
@@ -67,32 +67,40 @@
       <div class="menu-card" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
         <header class="menu-head">
           <h1 id="menuTitle">VERY<br />ANGRY BIRDS</h1>
-          <p class="menu-tag">拖拽、瞄准、发射，然后看木头和冰自己塌下来。</p>
+          <p class="menu-tag" id="menuTag">Pull, aim, release — then watch the wood and ice bring themselves down.</p>
         </header>
         <noscript>
-          <p class="menu-tag">这个游戏需要启用 JavaScript 才能运行。</p>
+          <p class="menu-tag">This game needs JavaScript enabled.</p>
         </noscript>
         <div class="level-list" id="levelList"></div>
         <footer class="menu-foot">
-          <button class="btn primary" id="btnResume" type="button" hidden>继续游戏</button>
-          <span class="keys">方向键瞄准 · 空格发射/技能 · 拖动空白看远端 · R 重玩</span>
-          <button class="link-btn" id="btnReset" type="button">清除进度</button>
+          <button class="btn primary" id="btnResume" type="button" hidden>Resume game</button>
+          <span class="keys" id="menuKeys">Arrows aim · Space launches / ability · drag empty space to pan · R restarts</span>
+          <div class="lang-switch" role="group" aria-label="Language" data-lang-group>
+            <button class="lang-btn" type="button" data-lang="en" aria-pressed="true">EN</button>
+            <button class="lang-btn" type="button" data-lang="zh" aria-pressed="false">中文</button>
+          </div>
+          <button class="link-btn" id="btnReset" type="button">Clear progress</button>
         </footer>
       </div>
     </div>
 
     <div class="overlay" id="resultOverlay" hidden>
       <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
-        <p class="result-kicker" id="resultKicker">关卡完成</p>
-        <h2 id="resultTitle">木头哨站</h2>
-        <div class="stars big" id="resultStars" aria-label="0 颗星"></div>
-        <p class="result-score">得分 <strong id="resultScore">0</strong></p>
-        <p class="result-best" id="resultBest">尚无记录</p>
+        <div class="lang-switch result-lang" role="group" aria-label="Language" data-lang-group>
+          <button class="lang-btn" type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button class="lang-btn" type="button" data-lang="zh" aria-pressed="false">中文</button>
+        </div>
+        <p class="result-kicker" id="resultKicker">Level complete</p>
+        <h2 id="resultTitle">Wooden Outpost</h2>
+        <div class="stars big" id="resultStars" aria-label="0 stars"></div>
+        <p class="result-score"><span id="resultScoreLabel">Score</span> <strong id="resultScore">0</strong></p>
+        <p class="result-best" id="resultBest">No record</p>
         <p class="result-note" id="resultNote"></p>
         <div class="result-actions">
-          <button class="btn secondary" id="btnResultRetry" type="button">再试一次</button>
-          <button class="btn secondary" id="btnResultLevels" type="button">关卡选择</button>
-          <button class="btn primary" id="btnNext" type="button">下一关</button>
+          <button class="btn secondary" id="btnResultRetry" type="button">Try again</button>
+          <button class="btn secondary" id="btnResultLevels" type="button">Level select</button>
+          <button class="btn primary" id="btnNext" type="button">Next level</button>
         </div>
       </div>
     </div>

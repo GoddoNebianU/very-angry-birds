@@ -3,6 +3,15 @@ import { GameWorld, type BirdEntity } from "./world";
 import { LEVELS } from "./levels";
 import { Sfx } from "./audio";
 import {
+  applyDocumentLang,
+  getLang,
+  levelName,
+  onLangChange,
+  setLang,
+  t,
+  type Lang,
+} from "./i18n";
+import {
   AIM_VIEW_HEIGHT,
   FLIGHT_VIEW_HEIGHT,
   MAX_PULL,
@@ -113,6 +122,10 @@ class Game {
   private hudLevel = byId("hudLevel");
   private hudLevelName = byId("hudLevelName");
   private hudScore = byId("hudScore");
+  private hudScoreLabel = byId("hudScoreLabel");
+  private menuTag = byId("menuTag");
+  private menuKeys = byId("menuKeys");
+  private resultScoreLabel = byId("resultScoreLabel");
   private birdTokens = byId("birdTokens");
   private gameHint = byId("gameHint");
   private abilityHint = byId("abilityHint");
@@ -126,6 +139,8 @@ class Game {
   private resultBest = byId("resultBest");
   private resultNote = byId("resultNote");
   private btnNext = byId("btnNext");
+  private btnResultRetry = byId("btnResultRetry");
+  private btnResultLevels = byId("btnResultLevels");
   private btnResume = byId("btnResume");
   private btnReset = byId("btnReset");
   private iconSoundOn = byId("iconSoundOn");
@@ -135,6 +150,7 @@ class Game {
   private lastQueueSig = "";
   private lastScore = -1;
   private lastAbilitySig = "";
+  private hintKey: "hint.aim" | "hint.weak" | "hint.retry" | null = null;
   private hintTimer = 0;
   private resetArmed = false;
   private resetTimer = 0;
@@ -147,6 +163,8 @@ class Game {
     this.renderLevelCards();
     this.syncSoundButton();
     this.updateHud(true);
+    this.applyLanguage();
+    onLangChange(() => this.applyLanguage());
     this.hud.inert = true;
     this.canvas.inert = true;
     window.addEventListener("resize", () => this.renderer.resize());
@@ -213,6 +231,50 @@ class Game {
       this.closeMenu();
     });
     this.btnReset.addEventListener("click", () => this.handleReset());
+    document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const lang: Lang = button.dataset.lang === "zh" ? "zh" : "en";
+        setLang(lang);
+      });
+    });
+  }
+
+  private applyLanguage() {
+    applyDocumentLang();
+    document.title = t("doc.title");
+    this.canvas.setAttribute("aria-label", t("canvas.label"));
+    this.hudScoreLabel.textContent = t("hud.score");
+    this.resultScoreLabel.textContent = t("result.score");
+    this.menuTag.textContent = t("menu.tagline");
+    this.menuKeys.textContent = t("menu.keys");
+    this.btnResume.textContent = t("menu.resume");
+    this.btnReset.textContent = this.resetArmed ? t("menu.resetConfirm") : t("menu.reset");
+    this.btnResultRetry.textContent = t("result.retry");
+    this.btnResultLevels.textContent = t("result.levels");
+    this.btnNext.textContent = t("result.next");
+
+    const restart = byId("btnRestart");
+    restart.setAttribute("aria-label", t("restart.label"));
+    restart.setAttribute("title", t("restart.title"));
+    const menu = byId("btnMenu");
+    menu.setAttribute("aria-label", t("menu.open"));
+    menu.setAttribute("title", t("menu.openTitle"));
+
+    const lang = getLang();
+    document.querySelectorAll<HTMLElement>("[data-lang-group]").forEach((group) => {
+      group.setAttribute("aria-label", t("menu.language"));
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+    });
+
+    this.lastQueueSig = "";
+    this.lastAbilitySig = "";
+    this.updateHud(true);
+    this.renderLevelCards();
+    if (this.resultOpen) this.renderResult(this.phase === "won");
+    if (this.hintKey) this.gameHint.textContent = t(this.hintKey);
+    this.syncSoundButton();
   }
 
   private onPointerDown = (e: PointerEvent) => {
@@ -440,7 +502,7 @@ class Game {
     this.lastScore = -1;
     this.syncSoundButton();
     this.updateHud(true);
-    this.showGameHint(index === 0 ? "拖拽小鸟瞄准，松手发射" : "瞄准猪旁边的承重柱");
+    this.showGameHint(index === 0 ? "hint.aim" : "hint.weak");
     this.canvas.focus();
   }
 
@@ -510,7 +572,7 @@ class Game {
     for (const bird of [...this.world.birds]) this.world.removeBird(bird);
     this.updateHud(true);
     this.updateAbilityHint(true);
-    this.showGameHint("换一只鸟，再试一次");
+    this.showGameHint("hint.retry");
   }
 
   private loop = (now: number) => {
@@ -651,11 +713,13 @@ class Game {
   }
 
   private updateHud(force = false) {
-    if (this.hudLevel.textContent !== `第 ${this.level.id} 关`) {
-      this.hudLevel.textContent = `第 ${this.level.id} 关`;
+    const levelText = t("hud.level", { n: this.level.id });
+    if (this.hudLevel.textContent !== levelText) {
+      this.hudLevel.textContent = levelText;
     }
-    if (this.hudLevelName.textContent !== this.level.name) {
-      this.hudLevelName.textContent = this.level.name;
+    const name = levelName(this.level.id);
+    if (this.hudLevelName.textContent !== name) {
+      this.hudLevelName.textContent = name;
     }
     const score = this.world?.score ?? 0;
     if (force || score !== this.lastScore) {
@@ -669,16 +733,21 @@ class Game {
       for (const type of this.queue) {
         const tok = document.createElement("span");
         tok.className = `tok ${type}`;
-        tok.title = type === "red" ? "红鸟" : type === "yellow" ? "黄鸟（冲刺）" : "黑鸟（爆炸）";
+        tok.title =
+          type === "red"
+            ? t("bird.red")
+            : type === "yellow"
+              ? t("bird.yellow")
+              : t("bird.black");
         this.birdTokens.append(tok);
       }
       if (this.queue.length === 0) {
         const none = document.createElement("span");
         none.className = "hud-kicker";
-        none.textContent = "无";
+        none.textContent = t("hud.none");
         this.birdTokens.append(none);
       }
-      this.birdTokens.setAttribute("aria-label", `剩余 ${this.queue.length} 只小鸟`);
+      this.birdTokens.setAttribute("aria-label", t("hud.birds", { n: this.queue.length }));
     }
   }
 
@@ -693,10 +762,7 @@ class Game {
       this.activeBird.type !== "red"
     ) {
       show = true;
-      text =
-        this.activeBird.type === "yellow"
-          ? '<span class="key">空格</span>或点击：冲刺'
-          : '<span class="key">空格</span>或点击：引爆';
+      text = t(this.activeBird.type === "yellow" ? "ability.boost" : "ability.bomb");
     }
     const sig = show ? text : "";
     if (!force && sig === this.lastAbilitySig) return;
@@ -705,8 +771,9 @@ class Game {
     if (show) this.abilityHint.innerHTML = text;
   }
 
-  private showGameHint(text: string) {
-    this.gameHint.textContent = text;
+  private showGameHint(key: "hint.aim" | "hint.weak" | "hint.retry") {
+    this.hintKey = key;
+    this.gameHint.textContent = t(key);
     this.gameHint.classList.remove("fade");
     window.clearTimeout(this.hintTimer);
     this.hintTimer = window.setTimeout(() => this.gameHint.classList.add("fade"), 4200);
@@ -746,26 +813,32 @@ class Game {
     if (!this.resultOpen) this.canvas.focus();
   }
 
-  private showResult(won: boolean) {
-    if (this.resultShown) return;
-    this.resultShown = true;
+  private renderResult(won: boolean) {
     const score = this.world?.score ?? 0;
     const best = this.progress[this.level.id];
     const stars = won ? this.starCount(score) : 0;
-    this.resultKicker.textContent = won ? "关卡完成" : "小鸟用完了";
-    this.resultTitle.textContent = won ? this.level.name : "猪还活着";
+    this.resultKicker.textContent = t(won ? "result.wonKicker" : "result.lostKicker");
+    this.resultTitle.textContent = won ? levelName(this.level.id) : t("result.lostTitle");
     this.resultStars.innerHTML = [0, 1, 2]
       .map((i) => `<span class="${i < stars ? "on" : ""}">★</span>`)
       .join("");
-    this.resultStars.setAttribute("aria-label", `${stars} 颗星`);
+    this.resultStars.setAttribute("aria-label", t("result.starsAria", { n: stars }));
     this.resultScore.textContent = String(score);
-    this.resultBest.textContent = best ? `最高分 ${best.score}` : "尚无记录";
+    this.resultBest.textContent = best
+      ? t("result.best", { score: best.score })
+      : t("result.noRecord");
     this.resultNote.textContent = won
       ? this.queue.length > 0
-        ? `还剩 ${this.queue.length} 只小鸟，计入 ${this.queue.length * 10000} 分奖励`
-        : "所有小鸟都上场了"
-      : "下次先打断承重柱，让屋顶自己砸下来";
+        ? t("result.bonus", { n: this.queue.length, bonus: this.queue.length * 10000 })
+        : t("result.allBirds")
+      : t("result.tip");
     this.btnNext.hidden = !won || this.levelIndex >= LEVELS.length - 1;
+  }
+
+  private showResult(won: boolean) {
+    if (this.resultShown) return;
+    this.resultShown = true;
+    this.renderResult(won);
     this.resultOverlay.hidden = false;
     this.resultOverlay.classList.add("open");
     this.resultOpen = true;
@@ -806,25 +879,26 @@ class Game {
       const starsHtml = [0, 1, 2]
         .map((i) => `<span class="${i < stars ? "on" : ""}">★</span>`)
         .join("");
+      const name = levelName(level.id);
       const detail = !unlocked
-        ? "通关上一关后解锁"
+        ? t("level.locked")
         : best
-          ? `最高 ${best.score} 分`
-          : `尚无记录 · ${level.birds.length} 只鸟`;
+          ? t("level.best", { score: best.score })
+          : t("level.noRecord", { n: level.birds.length });
       card.innerHTML = `
         <span class="level-no">${String(level.id).padStart(2, "0")}</span>
         <span class="level-main">
-          <strong>${level.name}</strong>
+          <strong>${name}</strong>
           <small>${detail}</small>
         </span>
         <span class="level-stars" aria-hidden="true">${starsHtml}</span>
       `;
-      card.setAttribute(
-        "aria-label",
-        unlocked
-          ? `第 ${level.id} 关 ${level.name}，${stars} 颗星，${best ? `最高分 ${best.score}` : "尚无记录"}`
-          : `第 ${level.id} 关 ${level.name}，未解锁`,
-      );
+      const aria = unlocked
+        ? best
+          ? t("level.ariaPlayed", { n: level.id, name, stars, score: best.score })
+          : t("level.ariaNew", { n: level.id, name, stars })
+        : t("level.ariaLocked", { n: level.id, name });
+      card.setAttribute("aria-label", aria);
       if (unlocked) {
         card.addEventListener("click", () => {
           this.sfx.init();
@@ -839,17 +913,17 @@ class Game {
   private handleReset() {
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.btnReset.textContent = "再点一次清除";
+      this.btnReset.textContent = t("menu.resetConfirm");
       window.clearTimeout(this.resetTimer);
       this.resetTimer = window.setTimeout(() => {
         this.resetArmed = false;
-        this.btnReset.textContent = "清除进度";
+        this.btnReset.textContent = t("menu.reset");
       }, 3200);
       return;
     }
     this.resetArmed = false;
     window.clearTimeout(this.resetTimer);
-    this.btnReset.textContent = "清除进度";
+    this.btnReset.textContent = t("menu.reset");
     this.progress = {};
     try {
       localStorage.removeItem(PROGRESS_KEY);
@@ -864,8 +938,8 @@ class Game {
     const muted = this.sfx.muted;
     this.iconSoundOn.hidden = muted;
     this.iconSoundOff.hidden = !muted;
-    this.btnSound.setAttribute("aria-label", muted ? "打开声音" : "关闭声音");
-    this.btnSound.setAttribute("title", muted ? "打开声音 (M)" : "关闭声音 (M)");
+    this.btnSound.setAttribute("aria-label", t(muted ? "sound.unmute" : "sound.mute"));
+    this.btnSound.setAttribute("title", `${t(muted ? "sound.unmute" : "sound.mute")} (M)`);
   }
 
   private debugState() {

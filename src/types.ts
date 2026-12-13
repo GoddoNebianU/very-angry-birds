@@ -24,8 +24,6 @@ export interface PropDef {
 
 export interface LevelDef {
   id: number;
-  name: string;
-  tagline: string;
   worldWidth: number;
   cameraStart: number;
   slingX: number;
@@ -64,7 +62,7 @@ export const MATERIALS = {
 } as const;
 
 export const BIRD_STATS = {
-  red: { r: 0.42, density: 2.6, label: "红鸟", ability: null },
-  yellow: { r: 0.4, density: 2.25, label: "黄鸟", ability: "冲刺" },
-  black: { r: 0.46, density: 3.1, label: "黑鸟", ability: "爆炸" },
+  red: { r: 0.42, density: 2.6 },
+  yellow: { r: 0.4, density: 2.25 },
+  black: { r: 0.46, density: 3.1 },
 } as const;
